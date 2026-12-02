@@ -24,6 +24,9 @@ Windows and Linux. Built with .NET 10 and .NET MAUI.
     <img src="docs/ms-store-badge-dark.svg" width="161" height="44" alt="Get it from Microsoft">
   </picture>
 </a>
+<a href="https://play.google.com/store/apps/details?id=md.alejandro.readout">
+  <img src="docs/google-play-badge.png" width="148" height="44" alt="Get it on Google Play">
+</a>
 
 <p>
   <img src="docs/screenshots/iphone-meter.png" width="200" alt="Live DC voltage reading with a graph">
