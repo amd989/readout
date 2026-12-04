@@ -50,23 +50,25 @@ apps:
 
 parts:
   readout:
-    plugin: dump
+    plugin: nil
     source:
       - on amd64: Readout.Linux/bin/publish/linux-x64/readout
       - on arm64: Readout.Linux/bin/publish/linux-arm64/readout
-    organize:
-      '*': usr/lib/readout/
     # What .NET loads besides GTK: ICU for globalization, OpenSSL for TLS.
     stage-packages:
       - libicu74
       - libssl3t64
+    # Copied by hand, not with organize: a '*' glob there also takes the usr folder the
+    # stage-packages unpack into, and moving it into itself fails the build.
     override-build: |
-      craftctl default
       app="$CRAFT_PART_INSTALL/usr/lib/readout"
+      mkdir -p "$app"
+      cp -a . "$app/"
       # As in package-linux.sh: the LTTng tracing provider links liblttng-ust, which nothing
       # else needs, and the hicolor folder makes the GTK backend write its own .desktop file.
       rm -f "$app/libcoreclrtraceptprovider.so"
       rm -rf "$app/hicolor"
+      test -x "$app/Readout"
 
   desktop:
     plugin: nil
