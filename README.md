@@ -85,6 +85,17 @@ sudo apt install readout
 ```
 
 or `sudo dnf install readout` on Fedora. It shows up in the app menu, or run `readout`.
+
+On other distributions, the [snap](https://snapcraft.io/readout) is in beta; it needs the
+`bluez` interface connected for the meter:
+
+```bash
+sudo snap install readout --beta
+```
+
+```bash
+sudo snap connect readout:bluez
+```
 Debian 12 (bookworm) ships GTK 4.8, too old for the app, so it has no package there.
 
 The Linux build is a **preview** on MAUI's GTK4 backend: alerts have no title, tabs have no

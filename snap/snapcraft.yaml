@@ -13,14 +13,24 @@ base: core24
 # The release workflow writes the tag's version here (1.2.3, or 1.2.3-beta.1).
 version: '0+dev'
 summary: Live readings, graphs and logs from a Bluetooth multimeter
+# Markdown, as on the Snap Store listing: lines aren't wrapped, since the store keeps line breaks.
 description: |
-  Readout is a companion app for the EEVblog 121GW multimeter over Bluetooth LE. It shows the
-  meter's display, graphs readings over time, logs and exports them as CSV, and presses the
-  meter's buttons remotely.
+  Readout is a companion app for the EEVblog 121GW multimeter over Bluetooth LE.
 
-  The Linux build is a preview on the GTK4 backend for .NET MAUI. It needs BlueZ and a
-  Bluetooth LE adapter; the demo meter works without either. After installing, connect
-  Bluetooth with: sudo snap connect readout:bluez
+  - **Live LCD.** A drawing of the meter's display: main and sub readings, units, the bar graph and every symbol.
+  - **Remote buttons.** Press any of the meter's eight buttons from the app, short or long.
+  - **Logging.** Every reading is logged while connected, with a live trend graph and min/max/average/peak-to-peak. The recording is kept on disk, so closing the app doesn't lose it.
+  - **Readable graphs.** Full screen shows the whole recording, with long recordings drawn as an average line over a min/max band. Scroll to zoom, drag to pan.
+  - **Saved sessions** with a name and notes, and **CSV export** in SI units.
+  - **Reconnects by itself** when the meter comes back in range.
+  - **Works with AI assistants.** An optional, local-only MCP server lets an assistant such as Claude read the meter, look at recent readings, press buttons and save sessions.
+  - **Demo meter.** Try the app without a meter.
+
+  The Linux build is a preview on the GTK4 backend for .NET MAUI. It needs BlueZ and a Bluetooth LE adapter. After installing, let the snap use Bluetooth with:
+
+      sudo snap connect readout:bluez
+
+  Readout is an independent, open-source project (MIT). It is not made, endorsed or supported by EEVblog.
 license: MIT
 icon: docs/icon.svg
 website: https://github.com/amd989/readout
