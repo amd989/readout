@@ -1,3 +1,4 @@
+using Readout.Core.Connection;
 using Readout.Core.Protocol;
 
 namespace Readout.Core.Simulation;
@@ -7,7 +8,7 @@ namespace Readout.Core.Simulation;
 /// HOLD, REL and MIN/MAX. Used on simulators (no Bluetooth there), in tests, and as the
 /// app's demo mode.
 /// </summary>
-public sealed class SimulatedMeter
+public sealed class SimulatedMeter : IMeterSimulator
 {
     private sealed record SimMode(
         MeterMode Mode, int Range, BarScale BarScale, double FullScale,
@@ -71,6 +72,15 @@ public sealed class SimulatedMeter
 
     public int Serial { get; set; } = 12100;
     public MeterMode CurrentMode => Modes[_modeIndex].Mode;
+
+    public DiscoveredMeter Advertisement => SimulatedMeterConnection.DemoMeter;
+
+    /// <summary>Each packet split across two notifications, as the 121GW's 20-byte ones carry it.</summary>
+    public IReadOnlyList<byte[]> NotificationsAt(TimeSpan elapsed)
+    {
+        var packet = PacketAt(elapsed);
+        return [packet[..7], packet[7..]];
+    }
 
     /// <summary>The packet the meter would send <paramref name="elapsed"/> after it was switched on.</summary>
     public byte[] PacketAt(TimeSpan elapsed)

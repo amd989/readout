@@ -49,7 +49,7 @@ dotnet build Readout.Linux       # the Linux head (plain net10.0, builds on the 
 ## Things to know
 
 - `MeterSession` raises its events through `Dispatch`, which the app sets to the main thread. The log is only touched there.
-- Simulators have no Bluetooth: Debug builds on a simulator or emulator (or with `READOUT_FAKE_BLE=1`) scan the simulated meter. "Try the demo meter" exists in every build, for App Review, which has no 121GW.
+- Simulators have no Bluetooth: Debug builds on a simulator or emulator (or with `READOUT_FAKE_BLE=1`) scan one pretend meter of each kind (`SimulatedMeterConnection.AllMeters()`: the 121GW, an FS9721 and a DTM0660 through the bridge, a Brymen BM787BT), each an `IMeterSimulator` in `Readout.Core/Simulation/` sending the bytes its real driver reads. The ones without remote keys turn their own dial every 8 s. No DSO150 yet (its driver makes no readings). "Try the demo meter" (the 121GW alone) exists in every build, for App Review, which has no 121GW. `SimulatedMeterConnection` has two constructors, so register it with a factory: the container would pick the one that takes meters and pass none.
 - Per-machine settings stay out of git: `Directory.Build.local.props` (Mac Debug code signing; see the `.example`) and `.devices` (iPhone UDIDs for `deploy-ios.sh`).
 - The name "121GW" belongs to EEVblog. Use it only to say what the app works with ("for the 121GW"), never as the app's name or in its icon.
 - After editing an `Info.plist`, build with `-t:Rebuild`: an incremental build can keep a stale compiled plist.
