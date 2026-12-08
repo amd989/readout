@@ -19,6 +19,11 @@ public enum MeterModel
     /// a DIY Bluetooth bridge, with serial output turned on in the meter's EEPROM.
     /// </summary>
     Dtm0660,
+    /// <summary>
+    /// A Brymen BM78xBT (BM787BT and relatives) over its own Bluetooth, from Brymen's published
+    /// protocol. It sends each reading as a number with its unit, not LCD segments.
+    /// </summary>
+    BrymenBm78x,
 }
 
 /// <summary>Everything the meter's LCD shows for one packet or frame, decoded for display and logging.</summary>

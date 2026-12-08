@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Plugin.BLE.Abstractions.Contracts;
+using Readout.Core.Brymen;
 using Readout.Core.Connection;
 using Readout.Core.Display;
 using Readout.Core.Protocol;
@@ -11,7 +12,7 @@ namespace Readout.Linux.BlueZ;
 using Props = Dictionary<string, VariantValue>;
 
 /// <summary>
-/// The 121GW over BlueZ's D-Bus API, on Linux (Plugin.BLE has no Linux backend). BlueZ keeps
+/// Meters (the 121GW, Readout bridges, Brymen BM78xBT) over BlueZ's D-Bus API, on Linux (Plugin.BLE has no Linux backend). BlueZ keeps
 /// one object per device it has heard of; discovery reports advertisements as property changes
 /// on those objects. A connect is Device1.Connect, then the GATT objects BlueZ resolves under
 /// the device: StartNotify on the data characteristic (its indications arrive as Value
@@ -247,6 +248,22 @@ internal sealed class BlueZMeterConnection : IMeterConnection, IDisposable
             _writeType = BlueZNames.WriteType(data.Flags);
             _rxPath = BlueZNames.PickRxCharacteristic(characteristics)?.Path;
         }
+
+        // A Brymen meter sends nothing until it has the connection password. BlueZ negotiates
+        // the MTU by itself (its largest), which covers the 185 bytes Brymen asks for.
+        if (meter.Model == MeterModel.BrymenBm78x)
+        {
+            var command = BlueZNames.PickBrymenCommandCharacteristic(characteristics)
+                ?? throw new InvalidOperationException("This Brymen meter has no command characteristic.");
+            await BrymenHandshake.VerifyPasswordAsync(
+                (packet, token) => _bus.WriteValueAsync(command.Path, packet, "request").WaitAsync(token),
+                async token => await _bus.ReadValueAsync(command.Path).WaitAsync(token).ConfigureAwait(false),
+                BrymenCommands.AddressFromId(meter.Id),
+                BrymenBluetooth.DefaultPassword,
+                message => _logger.LogInformation("{Message}", message),
+                ct).ConfigureAwait(false);
+        }
+
         await _bus.CallAsync(data.Path, BlueZNames.GattCharacteristic1, "StartNotify").WaitAsync(ct).ConfigureAwait(false);
 
         // The strength from the scan, until (and unless) BlueZ reports a newer one.
@@ -503,11 +520,13 @@ internal sealed class BlueZMeterConnection : IMeterConnection, IDisposable
         string? name;
         short? rssi;
         bool first;
+        Dictionary<ushort, byte[]>? manufacturerData;
         lock (_gate)
         {
             _heard.Add(address);
             if (!_devices.TryGetValue(address, out var props)) return;
-            name = BlueZNames.MeterName(props.String("Name"), props.String("Alias"));
+            manufacturerData = props.ManufacturerData("ManufacturerData");
+            name = BlueZNames.MeterName(props.String("Name"), props.String("Alias"), manufacturerData);
             if (name is not null) _names[address] = name;
             else if (!_names.TryGetValue(address, out name)) return;
             rssi = props.Int16("RSSI");
@@ -515,7 +534,7 @@ internal sealed class BlueZMeterConnection : IMeterConnection, IDisposable
         }
         if (rssi is null) return;
         if (first) _logger.LogInformation("scan: found {Name} at {Address}, {Rssi} dBm", name, address, rssi);
-        MeterDiscovered?.Invoke(this, new DiscoveredMeter(address, name, rssi.Value, BlueZNames.ModelFromName(name)));
+        MeterDiscovered?.Invoke(this, new DiscoveredMeter(address, name, rssi.Value, BlueZNames.ModelFromName(name, manufacturerData)));
     }
 
     private void StopScanReport()
@@ -543,7 +562,7 @@ internal sealed class BlueZMeterConnection : IMeterConnection, IDisposable
                 if (meters > 0)
                     _logger.LogInformation("scan: {Seconds:0} s, heard {Heard} devices, {Meters} of them meters", (DateTime.UtcNow - started).TotalSeconds, heard, meters);
                 else
-                    _logger.LogInformation("scan: {Seconds:0} s, heard {Heard} devices, none named 121GW or Bluegiga; is Bluetooth on at the meter (BT on its display), and not connected to a phone?",
+                    _logger.LogInformation("scan: {Seconds:0} s, heard {Heard} devices, none named 121GW or Bluegiga, nor a Brymen BM78xBT; is Bluetooth on at the meter (BT on its display), and not connected to a phone?",
                         (DateTime.UtcNow - started).TotalSeconds, heard);
             }
         }

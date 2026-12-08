@@ -1,3 +1,4 @@
+using Readout.Core.Brymen;
 using Readout.Core.Display;
 using Readout.Core.Protocol;
 
@@ -49,26 +50,37 @@ internal static class BlueZNames
         path.StartsWith(devicePath + "/", StringComparison.Ordinal);
 
     /// <summary>
-    /// The name a device advertised, if it looks like a meter: a 121GW, or a Readout bridge
-    /// ("Readout FS9721 A1B2"). BlueZ's Alias is the name unless the user renamed the device, or
-    /// the address (with dashes) when it has none.
+    /// The name a device advertised, if it looks like a meter: a 121GW, a Readout bridge
+    /// ("Readout FS9721 A1B2") or a Brymen BM78xBT. BlueZ's Alias is the name unless the user
+    /// renamed the device, or the address (with dashes) when it has none. A Brymen meter is also
+    /// known by its manufacturer data, since it can be renamed; with no name it gets one.
     /// </summary>
-    public static string? MeterName(string? name, string? alias) =>
+    public static string? MeterName(string? name, string? alias, IReadOnlyDictionary<ushort, byte[]>? manufacturerData = null) =>
         IsMeter(name) ? name
         : IsMeter(alias) ? alias
+        : IsBrymen(manufacturerData) ? (string.IsNullOrEmpty(name) ? "BM78xBT" : name)
         : null;
 
-    /// <summary>The kind of meter a name says: a bridge's chip, else a 121GW.</summary>
-    public static MeterModel ModelFromName(string name) =>
-        BridgeBluetooth.ModelFromName(name) ?? MeterModel.Eevblog121Gw;
+    /// <summary>The kind of meter: a Brymen by its manufacturer data or name, a bridge's chip, else a 121GW.</summary>
+    public static MeterModel ModelFromName(string name, IReadOnlyDictionary<ushort, byte[]>? manufacturerData = null) =>
+        IsBrymen(manufacturerData) || BrymenBluetooth.IsBm78xName(name) ? MeterModel.BrymenBm78x
+        : BridgeBluetooth.ModelFromName(name) ?? MeterModel.Eevblog121Gw;
 
     private static bool IsMeter(string? name) =>
-        MeterBluetooth.IsMeterName(name) || BridgeBluetooth.ModelFromName(name) is not null;
+        MeterBluetooth.IsMeterName(name) || BridgeBluetooth.ModelFromName(name) is not null || BrymenBluetooth.IsBm78xName(name);
 
-    /// <summary>The 121GW's or a bridge's data characteristic.</summary>
+    private static bool IsBrymen(IReadOnlyDictionary<ushort, byte[]>? manufacturerData) =>
+        manufacturerData is not null && manufacturerData.Any(m => BrymenBluetooth.IsBm78xManufacturerData(m.Key, m.Value));
+
+    /// <summary>The 121GW's, a bridge's or a Brymen meter's data characteristic.</summary>
     public static bool IsKnownDataCharacteristic(string uuid) =>
         Guid.TryParse(uuid, out var id) &&
-        (id == MeterBluetooth.DataCharacteristicUuid || id == BridgeBluetooth.DataCharacteristicUuid);
+        (id == MeterBluetooth.DataCharacteristicUuid || id == BridgeBluetooth.DataCharacteristicUuid ||
+         id == BrymenBluetooth.DataCharacteristicUuid);
+
+    /// <summary>A Brymen meter's command characteristic, where the connection password goes; null on other meters.</summary>
+    public static GattCharacteristicInfo? PickBrymenCommandCharacteristic(IEnumerable<GattCharacteristicInfo> characteristics) =>
+        characteristics.FirstOrDefault(c => Guid.TryParse(c.Uuid, out var id) && id == BrymenBluetooth.CommandCharacteristicUuid);
 
     /// <summary>
     /// Whether BlueZ can only connect over LE: the device advertises from a random address

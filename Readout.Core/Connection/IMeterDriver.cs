@@ -1,3 +1,4 @@
+using Readout.Core.Brymen;
 using Readout.Core.Display;
 using Readout.Core.Dso150;
 using Readout.Core.Dtm0660;
@@ -34,6 +35,7 @@ public static class MeterDrivers
         MeterModel.Fs9721 => new Fs9721Driver(),
         MeterModel.Dso150 => new Dso150Driver(),
         MeterModel.Dtm0660 => new Dtm0660Driver(),
+        MeterModel.BrymenBm78x => new BrymenDriver(),
         _ => throw new ArgumentOutOfRangeException(nameof(model), model, "No driver for this meter."),
     };
 }

@@ -4,8 +4,8 @@ namespace Readout.Drawing;
 
 /// <summary>
 /// A drawing of the meter's LCD. For the 121GW: main and sub digits, units, the bar graph and
-/// the symbols around them, in the official app's palette. For an FS9721 or DTM0660 meter: its
-/// simpler glass (LcdDrawable.Fs9721.cs).
+/// the symbols around them, in the official app's palette. For an FS9721, DTM0660 or Brymen
+/// BM78xBT meter: a simpler glass (LcdDrawable.Fs9721.cs).
 /// </summary>
 public sealed partial class LcdDrawable : IDrawable
 {
@@ -21,8 +21,8 @@ public sealed partial class LcdDrawable : IDrawable
 
     private float CanvasHeight => IsSegmentMeter ? Fs9721Height : Height;
 
-    /// <summary>A meter whose chip sends LCD segments (FS9721, DTM0660): it gets the simpler glass.</summary>
-    private bool IsSegmentMeter => Model is MeterModel.Fs9721 or MeterModel.Dtm0660;
+    /// <summary>A meter with one display and no bar graph (FS9721, DTM0660, Brymen BM78xBT): it gets the simpler glass.</summary>
+    private bool IsSegmentMeter => Model is MeterModel.Fs9721 or MeterModel.Dtm0660 or MeterModel.BrymenBm78x;
 
     private static readonly Color Glass = Color.FromArgb("#C5CCB9");
     private static readonly Color Ink = Color.FromArgb("#111111");
@@ -55,7 +55,10 @@ public sealed partial class LcdDrawable : IDrawable
 
         if (IsSegmentMeter)
         {
-            DrawFs9721(canvas, r, icons, Model == MeterModel.Dtm0660 ? Dtm0660Units : Fs9721Units);
+            if (Model == MeterModel.BrymenBm78x)
+                DrawFs9721(canvas, r, icons, BrymenUnits, digits: 5, link: "BT");
+            else
+                DrawFs9721(canvas, r, icons, Model == MeterModel.Dtm0660 ? Dtm0660Units : Fs9721Units);
             canvas.RestoreState();
             return;
         }
