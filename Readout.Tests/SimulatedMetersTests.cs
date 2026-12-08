@@ -31,7 +31,7 @@ public sealed class SimulatedMetersTests
     {
         var meters = SimulatedMeterConnection.AllMeters();
         Assert.Equal(
-            [MeterModel.Eevblog121Gw, MeterModel.Fs9721, MeterModel.Dtm0660, MeterModel.BrymenBm78x],
+            [MeterModel.Eevblog121Gw, MeterModel.Fs9721, MeterModel.Dtm0660, MeterModel.BrymenBm78x, MeterModel.BrymenBm25x],
             meters.Select(m => m.Advertisement.Model));
         Assert.Equal(meters.Length, meters.Select(m => m.Advertisement.Id).Distinct().Count());
     }
@@ -115,6 +115,19 @@ public sealed class SimulatedMetersTests
     }
 
     [Fact]
+    public void Bm2257_EveryFunctionDecodesAsItsMode()
+    {
+        var meter = new SimulatedBm2257Meter();
+        foreach (var elapsed in Dial(9))
+        {
+            var reading = ReadingAt(meter, elapsed);
+            Assert.Equal(SimulatedBm2257Meter.ModeAt(elapsed), reading.Mode);
+            Assert.Equal(MeterModel.BrymenBm25x, reading.Model);
+            Assert.NotNull(reading.Value);
+        }
+    }
+
+    [Fact]
     public void Brymen_SendsAWholeUpdateInOneNotification()
     {
         var notifications = new SimulatedBrymenMeter().NotificationsAt(TimeSpan.FromSeconds(1));
@@ -149,7 +162,7 @@ public sealed class SimulatedMetersTests
         connection.DataReceived += (_, data) => received.Add(data.ToArray());
 
         await connection.StartScanAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(4, found.Count);
+        Assert.Equal(5, found.Count);
 
         var brymen = found.Single(m => m.Model == MeterModel.BrymenBm78x);
         await connection.ConnectAsync(brymen, TestContext.Current.CancellationToken);

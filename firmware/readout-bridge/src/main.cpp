@@ -11,6 +11,9 @@
 // - DTM0660 (CHIP_DTM0660): a cheap meter's DTM0660 chip, wired like the FS9721 and with the
 //   same settings: receive-only, 2400 baud, 8N1, 15-byte frames. The meter's serial output must
 //   be turned on in its EEPROM first (docs/SERIAL-METERS.md).
+// - BM25X (CHIP_BM25X): a Brymen BM25x meter (the EEVblog BM2257) through a phototransistor on
+//   its IR port. Receive-only at 9600 baud, 8N1, 15-byte frames of LCD segments, once HOLD is
+//   held while the meter is switched on. Sleeps like the FS9721.
 // - DSO150 (CHIP_DSO150): a JYE Tech DSO150 oscilloscope running DSOShell. Two-way at 115200
 //   baud, 8N1, wired directly (both sides are 3.3 V). What the app writes to the RX
 //   characteristic goes out the UART unchanged. It never sleeps: the scope is quiet until asked.
@@ -36,6 +39,17 @@
 // A byte takes 87 µs at 115200 baud, and the UART hands them over in bursts (see setup), so a
 // pause this long means the chip has stopped talking for now.
 #define FLUSH_GAP_US 3000
+#elif defined(CHIP_BM25X)
+#define CHIP_NAME "BM25X"
+#define TWO_WAY 0
+#ifndef UART_BAUD
+#define UART_BAUD 9600
+#endif
+#ifndef SLEEP_AFTER_S
+#define SLEEP_AFTER_S 10  // 0 never sleeps
+#endif
+// A byte takes about 1 ms at 9600 baud: a pause of a few bytes means the frame is done.
+#define FLUSH_GAP_US 4000
 #else
 #if defined(CHIP_DTM0660)
 #define CHIP_NAME "DTM0660"

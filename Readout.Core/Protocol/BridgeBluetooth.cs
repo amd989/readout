@@ -40,6 +40,7 @@ public static class BridgeBluetooth
         if (chip.Equals("FS9721", StringComparison.OrdinalIgnoreCase)) return MeterModel.Fs9721;
         if (chip.Equals("DSO150", StringComparison.OrdinalIgnoreCase)) return MeterModel.Dso150;
         if (chip.Equals("DTM0660", StringComparison.OrdinalIgnoreCase)) return MeterModel.Dtm0660;
+        if (chip.Equals("BM25X", StringComparison.OrdinalIgnoreCase)) return MeterModel.BrymenBm25x;
         return null;
     }
 

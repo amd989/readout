@@ -24,6 +24,11 @@ public enum MeterModel
     /// protocol. It sends each reading as a number with its unit, not LCD segments.
     /// </summary>
     BrymenBm78x,
+    /// <summary>
+    /// A Brymen BM25x (the EEVblog BM2257, the BM257s…) through a DIY bridge reading its one-way IR
+    /// port, from Brymen's published protocol. It sends its LCD segments.
+    /// </summary>
+    BrymenBm25x,
 }
 
 /// <summary>Everything the meter's LCD shows for one packet or frame, decoded for display and logging.</summary>

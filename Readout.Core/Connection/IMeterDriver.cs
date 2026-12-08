@@ -36,6 +36,7 @@ public static class MeterDrivers
         MeterModel.Dso150 => new Dso150Driver(),
         MeterModel.Dtm0660 => new Dtm0660Driver(),
         MeterModel.BrymenBm78x => new BrymenDriver(),
+        MeterModel.BrymenBm25x => new Bm25xDriver(),
         _ => throw new ArgumentOutOfRangeException(nameof(model), model, "No driver for this meter."),
     };
 }

@@ -58,7 +58,7 @@ The PC must send a request, so the bridge would need an IR LED and a write chara
 | Meter | Protocol | Notes |
 |---|---|---|
 | Brymen BM525s, BM829s | Brymen BM52x/BM82x, published by Brymen | sigrok `brymen-bm52x`; same parser, 0x52 vs 0x82 in requests. "It is the display segments, not digits that is transmitted." |
-| Brymen BM2257 (and BM25x) | Brymen BM25x, published by Brymen | One-way IR, so it fits the bridge as it is: hold HOLD at power-on to start the output (sigrok's BM257s notes). Needs Brymen's BM250 document and a BM2257 capture; see [BRYMEN.md](BRYMEN.md). Not in HKJ's list. |
+| Brymen BM2257 (and BM25x) | Brymen BM25x, published by Brymen | Done through the bridge's `bm25x-*` builds, untested on a meter (`Readout.Core/Brymen/Bm25x*`, [BRYMEN.md](BRYMEN.md)): one-way IR at 9600 8N1, hold HOLD at power-on to start the output. Decoded from Brymen's BM250 document and its example frame; a BM2257 capture would settle it. Not in HKJ's list. |
 | Brymen BM869s | Brymen BM86x, published by Brymen | sigrok `brymen-bm86x`; request `00 00 86 66`. sigrok reaches both Brymen families through the BU-86X USB cable, so the bare IR signalling still has to be checked. |
 | Fluke 289 | Fluke remote interface: 115200 8N1, ASCII (`QM<CR>`) | Documented in Fluke's remote spec for the 287/289; open-source tools exist (`f289ctrl`). |
 | Keysight U1282A, U1233A | Keysight IR, SCPI-like text | Bluetooth through Keysight's U1117A/U1177A adapter. |

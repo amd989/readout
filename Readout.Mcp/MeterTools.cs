@@ -120,6 +120,7 @@ public sealed class MeterTools(
                 MeterModel.Dso150 => "DSO150",
                 MeterModel.Dtm0660 => "DTM0660",
                 MeterModel.BrymenBm78x => "BM78xBT",
+                MeterModel.BrymenBm25x => "BM25x",
                 _ => "121GW",
             },
             session.Capabilities.RemoteKeys,
