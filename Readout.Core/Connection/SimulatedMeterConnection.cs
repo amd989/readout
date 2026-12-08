@@ -39,10 +39,14 @@ public sealed class SimulatedMeterConnection : IMeterConnection, IDisposable
 
     /// <summary>
     /// One pretend meter of each kind with readings: the 121GW, an FS9721 and a DTM0660 meter
-    /// through the bridge, and a Brymen BM787BT. Simulators and READOUT_FAKE_BLE=1 scan these.
+    /// through the bridge, a Brymen BM787BT, and a Brymen BM2257 through the bridge on its IR
+    /// port. Simulators and READOUT_FAKE_BLE=1 scan these.
     /// </summary>
     public static IMeterSimulator[] AllMeters() =>
-        [new SimulatedMeter(), new SimulatedFs9721Meter(), new SimulatedDtm0660Meter(), new SimulatedBrymenMeter()];
+    [
+        new SimulatedMeter(), new SimulatedFs9721Meter(), new SimulatedDtm0660Meter(), new SimulatedBrymenMeter(),
+        new SimulatedBm2257Meter(),
+    ];
 
     public TimeSpan Interval { get; init; } = TimeSpan.FromMilliseconds(200);
 

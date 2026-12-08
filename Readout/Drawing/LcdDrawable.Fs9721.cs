@@ -7,7 +7,8 @@ namespace Readout.Drawing;
 /// The LCD of an FS9721 meter, laid out like the Miyako 890G's glass: symbols along the top,
 /// AC and DC left of four digits, and a grid of units on the right. DTM0660 meters get the same
 /// glass with MAX and MIN where the 890G has hFE. Brymen BM78xBT meters get it too, with five
-/// digits, Siemens for conductance, BT where the others show RS232, and their 0–6 bar below.
+/// digits, Siemens for conductance, BT where the others show RS232, and their 0–6 bar below; the
+/// BM25x (BM2257) the same with four digits, dBm, and IR for its port.
 /// </summary>
 public sealed partial class LcdDrawable
 {
@@ -36,8 +37,15 @@ public sealed partial class LcdDrawable
         .. Fs9721Units[2..],
     ];
 
+    private static readonly (string Symbol, float X)[][] Bm25xUnits =
+    [
+        [("MAX", 290), ("MIN", 328), ("dBm", 366)],
+        [("n", 304), ("°C", 340), ("°F", 374)],
+        .. Fs9721Units[2..],
+    ];
+
     /// <param name="digits">Digit cells on the glass.</param>
-    /// <param name="link">The symbol lit while the meter sends: RS232 on the chips' glass, BT on Brymen's.</param>
+    /// <param name="link">The symbol lit while the meter sends: RS232 on the chips' glass, BT on the BM78xBT's, IR on the BM25x's.</param>
     private static void DrawFs9721(ICanvas canvas, MeterReading? r, Annunciators i, (string Symbol, float X)[][] units, int digits = 4, string link = "RS232")
     {
         // Along the top. The link symbol is lit whenever the meter is sending, which it is if there's a reading.

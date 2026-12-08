@@ -106,12 +106,50 @@ And a few things about how the meter behaves:
 
 Look for `brymen:` lines in the log.
 
-## BM2257: not started
+## BM2257 (BM25x series): done through the bridge, untested on a meter
 
 The BM2257 (EEVblog's shop meter after the BM235) has no Bluetooth, only the BM25x series' IR
-port. sigrok reads the BM257s through it (hold HOLD while turning the meter on to start the
-output), and Brymen publishes that protocol as
-`BM250-BM250s-6000-count-digital-multimeters-r1.pdf`. It would go through the ESP32 bridge with
-a phototransistor on the IR port, like the plan for the ES51922 meters in
-[SERIAL-METERS.md](SERIAL-METERS.md). It needs Brymen's document and a capture from a BM2257:
-nobody has confirmed it sends exactly the BM257s format.
+port ("PC-Comm" on its face), which only sends. It goes through the Readout bridge: an ESP32
+with a phototransistor facing the port, flashed with a `bm25x-*` build
+(`firmware/readout-bridge/README.md`). The bridge advertises as "Readout BM25X XXXX" and the
+app picks `Bm25xDriver` from the name.
+
+From Brymen's "6000-count Digital Multimeter Communication Protocol"
+(`BM250-BM250s-6000-count-digital-multimeters-r1.pdf`, one page):
+
+- 9600 baud, 8N1. The output starts when HOLD is held while the dial turns the meter on.
+- Each frame is 15 bytes: `02`, then 14 bytes numbered 1 to 14 in the high nibble, each with
+  four LCD segments in the low nibble (bit 3 to bit 0):
+
+| Byte | bit 3 | bit 2 | bit 1 | bit 0 |
+|---|---|---|---|---|
+| 1 | AUTO | DC | AC | Δ |
+| 2 | beep | battery | LoZ | the bar's minus sign |
+| 3 | 1a | 1f | 1e | minus |
+| 4 | 1b | 1g | 1c | 1d |
+| 5, 7, 9 | a, f, e of digits 2–4 | | | the point before that digit |
+| 6, 8, 10 | b, g, c, d of digits 2–4 | | | |
+| 11 | H (hold) | dBm | M | k |
+| 12 | C (crest) | Ω | Hz | n |
+| 13 | MAX | F | µ | m |
+| 14 | MIN | V | A | the bar's scale |
+
+- Brymen's example: `02 1A 20 3C 47 50 6A 78 8F 9F A7 B0 C0 D0 E5` is "AC 513.6V" (a test
+  decodes it).
+
+`Bm25xDecoder` reads the digits back from their segments and the mode from the symbols: V with
+neither AC nor DC is the diode test, Ω with the beeper continuity, LoZ and dBm get their own
+names. A temperature shows its unit as a C or F in the last digit. The frame has the bar's
+minus sign and scale but not its segments, so the bar is worked out from the count as on the
+BM78xBT (6000 counts across 0 to 6, one segment per 100), drawn while the scale is lit. TME
+lists the BM2257's bar as 60 segments; Readout draws the BM787BT's 61 (one at zero).
+
+sigrok reads the BM257s with the same format (its `brymen-bm25x` parser, through Brymen's
+BU-86X cable), which agrees with the document.
+
+Still open, until someone tries a BM2257:
+
+- Whether the BM2257 sends exactly the BM257s format (EEVblog's variant adds no symbols that
+  would need new bits, as far as its glass shows).
+- Which way up the IR signal arrives at the phototransistor: the bridge has a build for each.
+- How often it sends frames.

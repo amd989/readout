@@ -12,6 +12,7 @@ public class BridgeBluetoothTests
     [InlineData("Readout DSO150 A1B2", MeterModel.Dso150)]
     [InlineData("readout dso150 00ff", MeterModel.Dso150)]
     [InlineData("Readout DTM0660 A1B2", MeterModel.Dtm0660)]
+    [InlineData("Readout BM25X A1B2", MeterModel.BrymenBm25x)]
     public void ModelFromName_Bridge_IsItsChip(string name, MeterModel model) =>
         Assert.Equal(model, BridgeBluetooth.ModelFromName(name));
 

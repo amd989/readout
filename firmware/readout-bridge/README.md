@@ -11,6 +11,7 @@ last four hex digits of its MAC), and the app picks the driver from that name.
 |---|---|---|---|---|---|
 | FS9721 (cheap meters) | `fs9721-esp32dev`, `fs9721-esp32dev-vdd`, `fs9721-esp32c3`, `fs9721-esp32c3-vdd` | meter to app | 2400 8N1 | optocoupler | after 10 s without data |
 | [DTM0660](#dtm0660-meters) (cheap meters) | `dtm0660-esp32dev`, `dtm0660-esp32dev-vdd`, `dtm0660-esp32c3`, `dtm0660-esp32c3-vdd` | meter to app | 2400 8N1 | optocoupler | after 10 s without data |
+| [Brymen BM25x](#brymen-bm25x-meters-bm2257) (EEVblog BM2257) | `bm25x-esp32dev`, `bm25x-esp32dev-inv`, `bm25x-esp32c3`, `bm25x-esp32c3-inv` | meter to app | 9600 8N1 | phototransistor on the IR port | after 10 s without data |
 | DSO150 running [DSOShell](#dso150-oscilloscope) | `dso150-esp32dev`, `dso150-esp32c3` | both ways | 115200 8N1 | direct, 3.3 V | never |
 
 Boards: a classic ESP32 such as an ESP-WROOM-32 DevKit (`esp32dev`), or an ESP32-C3 such as
@@ -176,6 +177,47 @@ No DTM0660 meter has been tried with the bridge yet: the decoder is written from
 description of the frames and checked against the FS9721 captures. A capture from a real meter,
 added to `Readout.Tests/TestData/`, would settle it.
 
+## Brymen BM25x meters (BM2257)
+
+The EEVblog BM2257 and the rest of Brymen's BM25x series send their LCD over an IR port
+("PC-Comm" on the BM2257's face; Brymen's own cable clips onto it). It only sends, so the bridge
+needs no wires inside the meter: a phototransistor held against the port, and the ESP32 beside
+it. Readout decodes the frames from Brymen's protocol document (`docs/BRYMEN.md`).
+
+### Wiring
+
+```
+                         3V3
+                          │
+                        10–47 kΩ
+                          │
+ IR phototransistor  C ───┴──── GPIO 33 (bm25x-esp32dev)  /  GPIO 3 (bm25x-esp32c3)
+ (facing the port)   E ──────── GND
+```
+
+- An IR phototransistor that sees 850–940 nm (an SFH 309 FA, a TEFT4300, or the receiver half
+  of a slotted optical switch), not a 38 kHz remote-control receiver: the meter sends plain
+  serial, which such a receiver filters out.
+- Hold it against the port, shielded from room light (a printed clip or black tape).
+- Power of its own, as for the FS9721: the bridge sleeps after 10 s without data and the
+  meter's next frame wakes it.
+
+### Turning the output on
+
+Hold **HOLD** while turning the dial from OFF. The output stays on until the meter is switched
+off, and the meter's auto power-off is off meanwhile.
+
+### Which build
+
+The phototransistor pulls the pin low while the meter's IR LED is lit. Whether the LED lights
+for a 0 bit or a 1 bit isn't known yet, so there are two builds: start with `bm25x-esp32dev`
+(or `bm25x-esp32c3`), and if the monitor reports the line but no frames, flash the `-inv` one.
+A good monitor line is 15 bytes starting `02 1x 2x`, like Brymen's example
+`02 1a 20 3c 47 50 6a 78 8f 9f a7 b0 c0 d0 e5` (AC 513.6 V).
+
+Nobody has tried a BM2257 with the bridge yet: tell us which build worked, and a few monitor
+lines added to `Readout.Tests/TestData/` would become the decoder's test.
+
 ## DSO150 oscilloscope
 
 A JYE Tech DSO150 pocket oscilloscope running DSOShell, an open firmware with a serial
@@ -286,10 +328,10 @@ In `platformio.ini`:
 
 | Flag | What it is |
 |---|---|
-| `CHIP_DTM0660`, `CHIP_DSO150` | Build for the DTM0660, or the DSO150 (two-way); without either, the FS9721 |
+| `CHIP_DTM0660`, `CHIP_BM25X`, `CHIP_DSO150` | Build for the DTM0660, a Brymen BM25x, or the DSO150 (two-way); without any, the FS9721 |
 | `UART_RX_PIN`, `UART_TX_PIN` | The GPIOs the chip's TX reaches and its RX is driven from. For the FS9721, RX must be able to wake the chip |
 | `UART_RX_INVERTED` | FS9721: 1 when TXD lights the LED; 0 when VDD does, or TXD is wired straight to the pin. Set by the build you pick |
-| `UART_BAUD` | 2400 for the FS9721 and DTM0660, 115200 for the DSO150 |
+| `UART_BAUD` | 2400 for the FS9721 and DTM0660, 9600 for the BM25x, 115200 for the DSO150 |
 | `SLEEP_AFTER_S` | Deep sleep after this many seconds without data (10 for the meters); 0 never sleeps (the DSO150's default) |
 | `METER_SYMBOLS` | FS9721: the meter's four maker-chosen LCD symbols, bit 0 first (`°F,hFE,°C,` on the Miyako 890G) |
 | `LED_PIN`, `LED_ACTIVE_LOW` | The status LED, or -1 for none. It blinks with each chunk, both ways |
@@ -303,7 +345,7 @@ name format and the MTU against this firmware):
 |---|---|---|
 | `1ac73563-3941-40bc-90d4-47fb89f88271` | Service | In the scan response (the name is in the advertisement) |
 | `4d19a30c-94d7-404e-a69d-b513188f13dc` | Notify | The chip's bytes as they arrive, up to MTU less 3 per notification |
-| `6daa6868-77cd-4539-8b02-6a82b3c6bc0c` | Read | `chip=FS9721`, `chip=DTM0660` or `chip=DSO150`, `baud=…`, `firmware=…` and, for the FS9721, `symbols=…`, one per line |
+| `6daa6868-77cd-4539-8b02-6a82b3c6bc0c` | Read | `chip=FS9721`, `chip=DTM0660`, `chip=BM25X` or `chip=DSO150`, `baud=…`, `firmware=…` and, for the FS9721, `symbols=…`, one per line |
 | `3065c3ca-b78a-4b98-96b6-280cf0784ec4` | Write, write without response | DSO150 builds only: bytes for the chip, out the UART unchanged |
 
 The app writes to RX with a response (a write longer than the MTU allows goes as a long write,

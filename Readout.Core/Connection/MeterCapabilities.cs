@@ -31,6 +31,12 @@ public sealed record MeterCapabilities(bool RemoteKeys, bool ClockSync, bool Sub
     /// </summary>
     public static readonly MeterCapabilities BrymenBm78x = new(RemoteKeys: false, ClockSync: false, SubDisplay: false, BarGraph: true, Digits: 5);
 
+    /// <summary>
+    /// A Brymen BM25x (the EEVblog BM2257) through the bridge: its IR port only sends. 6000 counts
+    /// on four digits, and a bar graph that follows the reading (Bm25xDecoder).
+    /// </summary>
+    public static readonly MeterCapabilities BrymenBm25x = new(RemoteKeys: false, ClockSync: false, SubDisplay: false, BarGraph: true, Digits: 4);
+
     public static MeterCapabilities For(MeterModel model) => model switch
     {
         MeterModel.Eevblog121Gw => Eevblog121Gw,
@@ -38,6 +44,7 @@ public sealed record MeterCapabilities(bool RemoteKeys, bool ClockSync, bool Sub
         MeterModel.Dso150 => Dso150,
         MeterModel.Dtm0660 => Dtm0660,
         MeterModel.BrymenBm78x => BrymenBm78x,
+        MeterModel.BrymenBm25x => BrymenBm25x,
         _ => throw new ArgumentOutOfRangeException(nameof(model), model, "No capabilities for this meter."),
     };
 }
