@@ -19,9 +19,9 @@ public sealed partial class LcdDrawable : IDrawable
     /// <summary>Width over height, for sizing the view so the drawing fills it.</summary>
     public float AspectRatio => Width / CanvasHeight;
 
-    private float CanvasHeight => IsSegmentMeter ? Fs9721Height : Height;
+    private float CanvasHeight => Model == MeterModel.BrymenBm78x ? BrymenHeight : IsSegmentMeter ? Fs9721Height : Height;
 
-    /// <summary>A meter with one display and no bar graph (FS9721, DTM0660, Brymen BM78xBT): it gets the simpler glass.</summary>
+    /// <summary>A meter with one display (FS9721, DTM0660, Brymen BM78xBT): it gets the simpler glass, and a Brymen a bar under it.</summary>
     private bool IsSegmentMeter => Model is MeterModel.Fs9721 or MeterModel.Dtm0660 or MeterModel.BrymenBm78x;
 
     private static readonly Color Glass = Color.FromArgb("#C5CCB9");
@@ -56,7 +56,10 @@ public sealed partial class LcdDrawable : IDrawable
         if (IsSegmentMeter)
         {
             if (Model == MeterModel.BrymenBm78x)
+            {
                 DrawFs9721(canvas, r, icons, BrymenUnits, digits: 5, link: "BT");
+                DrawBrymenBar(canvas, r?.Bar);
+            }
             else
                 DrawFs9721(canvas, r, icons, Model == MeterModel.Dtm0660 ? Dtm0660Units : Fs9721Units);
             canvas.RestoreState();

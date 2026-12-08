@@ -286,7 +286,50 @@ public class BrymenTests
         var c = MeterCapabilities.For(MeterModel.BrymenBm78x);
         Assert.False(c.RemoteKeys);
         Assert.False(c.SubDisplay);
+        Assert.True(c.BarGraph);
         Assert.Equal(5, c.Digits);
+    }
+
+    // ── Bar graph ───────────────────────────────────────────────────────────
+
+    [Theory]
+    // Five digits, 60000 counts across 0 to 6: one segment at zero, then one per 1000 counts.
+    [InlineData(0, 2, 1)]
+    [InlineData(999, 2, 1)]
+    [InlineData(3889, 4, 4)]      // 0.3889 V, as in Brymen's photo: about 0.39 of 6
+    [InlineData(12345, 2, 13)]    // 12.345 V on the 60 V range
+    [InlineData(59999, 2, 60)]
+    public void Bar_FollowsTheCount(int value, byte decimals, int segments)
+    {
+        var r = Decode(ReadingPacket(0x03, 0x01, value, decimals, 0, 0x02));
+        Assert.True(r.Bar.On);
+        Assert.Equal(segments, r.Bar.Segments);
+        Assert.Equal(BrymenDecoder.BarLength, r.Bar.Length);
+        Assert.Equal(6, r.Bar.FullScale);
+        Assert.False(r.Bar.Negative);
+    }
+
+    [Fact]
+    public void Bar_Negative_LightsTheSign()
+    {
+        var r = Decode(ReadingPacket(0x03, 0x01, 2500, 2, 0, 0x02, flag1: Flag1Sign));
+        Assert.True(r.Bar.Negative);
+        Assert.Equal(3, r.Bar.Segments);
+    }
+
+    [Fact]
+    public void Bar_Overload_FillsIt()
+    {
+        var r = Decode(ReadingPacket(0x0D, 0x00, 0, 1, 6, 0x04, flag1: Flag1Overload));
+        Assert.Equal(BrymenDecoder.BarLength, r.Bar.Segments);
+        Assert.False(r.Bar.Negative);
+    }
+
+    [Fact]
+    public void Bar_TextReading_IsOff()
+    {
+        var r = Decode(ReadingPacket(0x03, 0x01, 0x05, 0, 0, 0x02, flag0: Flag0Text));
+        Assert.False(r.Bar.On);
     }
 
     // ── Handshake ───────────────────────────────────────────────────────────

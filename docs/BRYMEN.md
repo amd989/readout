@@ -65,6 +65,13 @@ length−5, then `FF 03`. The checksum is CRC-16 with the reversed 0x8005 polyno
 the AC mode and the AC+DC symbol, and functions without a 121GW mode (conductance, the 4–20 mA
 loop, EF, "Auto" voltage) get `MeterMode.Unknown` with their own name.
 
+The packets carry no bar graph, but the bar on Brymen's glass follows the count: a scale of 0 to
+6 across the whole range (60000 counts on five digits), one segment lit at zero and one more for
+each tenth. `BrymenDecoder.Bar` works it out from the reading (61 segments, filled on overload,
+off for text readings), and the Brymen glass draws it under the digits. On the meter the bar
+updates faster than the digits; here it moves with each reading. Whether the meter shows it in
+every function (temperature, say) is a guess until someone checks.
+
 ### What brymenble settled
 
 Brymen's document leaves some things open. brymenble's code, run against a real meter, answers

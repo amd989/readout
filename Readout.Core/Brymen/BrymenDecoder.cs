@@ -79,7 +79,7 @@ public static class BrymenDecoder
             BaseValue = value * multiplier,
             BaseUnit = unit,
             Sub = SubDisplay.None,
-            Bar = BarGraph.Off,
+            Bar = text ? BarGraph.Off : Bar(magnitude, digits, negative, overload),
             Icons = new Annunciators
             {
                 LowZ = function == 0x02 && sub is 0x00 or 0x01,
@@ -101,6 +101,21 @@ public static class BrymenDecoder
                 Bluetooth = true,
             },
         };
+    }
+
+    /// <summary>Segments in a Brymen bar: one at zero, then one for each tenth of its 0–6 scale.</summary>
+    public const int BarLength = 61;
+
+    /// <summary>
+    /// The bar under the digits. The protocol doesn't send it, but on Brymen's glass it follows the
+    /// count: 0 to 6 across the whole range (60000 counts on five digits), one segment per tenth,
+    /// the first lit at zero. Overload fills it.
+    /// </summary>
+    internal static BarGraph Bar(int magnitude, int digits, bool negative, bool overload)
+    {
+        var perSegment = Math.Pow(10, digits - 2);
+        var lit = overload ? BarLength : 1 + (int)Math.Min(BarLength - 1, Math.Floor(magnitude / perSegment));
+        return new BarGraph(true, lit, negative && !overload, BarScale.Six, false) { Length = BarLength };
     }
 
     /// <summary>

@@ -26,9 +26,10 @@ public sealed record MeterCapabilities(bool RemoteKeys, bool ClockSync, bool Sub
 
     /// <summary>
     /// A Brymen BM78xBT: it only sends (its protocol has no key commands), and its clock isn't
-    /// set from the app yet. Five digits, the most its decimal point table describes.
+    /// set from the app yet. Five digits, the most its decimal point table describes. Its bar
+    /// graph isn't sent, but follows the reading (BrymenDecoder.Bar).
     /// </summary>
-    public static readonly MeterCapabilities BrymenBm78x = new(RemoteKeys: false, ClockSync: false, SubDisplay: false, BarGraph: false, Digits: 5);
+    public static readonly MeterCapabilities BrymenBm78x = new(RemoteKeys: false, ClockSync: false, SubDisplay: false, BarGraph: true, Digits: 5);
 
     public static MeterCapabilities For(MeterModel model) => model switch
     {

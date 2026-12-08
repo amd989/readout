@@ -1,3 +1,4 @@
+using Readout.Core.Brymen;
 using Readout.Core.Display;
 
 namespace Readout.Drawing;
@@ -6,11 +7,12 @@ namespace Readout.Drawing;
 /// The LCD of an FS9721 meter, laid out like the Miyako 890G's glass: symbols along the top,
 /// AC and DC left of four digits, and a grid of units on the right. DTM0660 meters get the same
 /// glass with MAX and MIN where the 890G has hFE. Brymen BM78xBT meters get it too, with five
-/// digits, Siemens for conductance and BT where the others show RS232.
+/// digits, Siemens for conductance, BT where the others show RS232, and their 0–6 bar below.
 /// </summary>
 public sealed partial class LcdDrawable
 {
     private const float Fs9721Height = 170;
+    private const float BrymenHeight = 214;
 
     /// <summary>The unit grid, row by row, with each symbol's x position.</summary>
     private static readonly (string Symbol, float X)[][] Fs9721Units =
@@ -68,6 +70,41 @@ public sealed partial class LcdDrawable
                     _ => symbol == unit || symbol == prefix,
                 };
                 Label(canvas, symbol, x, 46 + row * 26, 15, lit, HorizontalAlignment.Left, 36);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Brymen's bar: a minus sign, 61 thin segments (the first one at zero, then one per tenth of
+    /// the scale), and the scale 0 to 6 under them with a dot every fifth of a step.
+    /// </summary>
+    private static void DrawBrymenBar(ICanvas canvas, BarGraph? bar)
+    {
+        const float left = 50f, top = 160f, width = 336f, height = 16f;
+        var length = bar is { Length: > 1 } ? bar.Length : BrymenDecoder.BarLength;
+        var step = width / (length - 1);
+        var lit = bar is { On: true } ? bar.Segments : 0;
+
+        canvas.FillColor = bar is { On: true, Negative: true } ? Ink : Ghost;
+        canvas.FillRoundedRectangle(22, top + height / 2 - 2.5f, 16, 5, 1.5f);
+
+        for (var s = 0; s < length; s++)
+        {
+            canvas.FillColor = s < lit ? Ink : Ghost;
+            canvas.FillRectangle(left + s * step - 1.4f, top, 2.8f, height);
+        }
+
+        // The scale under the bar, always printed on the glass.
+        var steps = length - 1;
+        for (var s = 0; s <= steps; s += 2)
+        {
+            var x = left + s * step;
+            if (s % (steps / 6) == 0)
+                Label(canvas, (s / (steps / 6)).ToString(System.Globalization.CultureInfo.InvariantCulture), x - 10, top + height + 3, 11, true, HorizontalAlignment.Center, 20);
+            else
+            {
+                canvas.FillColor = Ink;
+                canvas.FillCircle(x, top + height + 10, 1.1f);
             }
         }
     }
