@@ -27,6 +27,12 @@ Windows and Linux. Built with .NET 10 and .NET MAUI.
 <a href="https://play.google.com/store/apps/details?id=md.alejandro.readout">
   <img src="docs/google-play-badge.png" width="148" height="44" alt="Get it on Google Play">
 </a>
+<a href="https://snapcraft.io/readout">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/snap-store-white.svg">
+    <img src="docs/snap-store-black.svg" width="143" height="44" alt="Get it from the Snap Store">
+  </picture>
+</a>
 
 <p>
   <img src="docs/screenshots/iphone-meter.png" width="200" alt="Live DC voltage reading with a graph">

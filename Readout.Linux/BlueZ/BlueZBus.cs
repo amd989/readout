@@ -164,6 +164,21 @@ internal sealed class BlueZBus(ILogger<BlueZBus> logger) : IDisposable
         return connection.CallMethodAsync(writer.CreateMessage());
     }
 
+    /// <summary>GattCharacteristic1.ReadValue: the characteristic's value as the device gives it.</summary>
+    public Task<byte[]> ReadValueAsync(string characteristicPath)
+    {
+        var connection = Connection;
+        using var writer = connection.GetMessageWriter();
+        writer.WriteMethodCallHeader(BlueZNames.BusName, characteristicPath, BlueZNames.GattCharacteristic1, "ReadValue", "a{sv}", MessageFlags.None);
+        var dict = writer.WriteDictionaryStart();
+        writer.WriteDictionaryEnd(dict);
+        return connection.CallMethodAsync(writer.CreateMessage(), (message, _) =>
+        {
+            var reader = message.GetBodyReader();
+            return reader.ReadArrayOfByte();
+        }, null);
+    }
+
     /// <summary>InterfacesAdded and InterfacesRemoved from BlueZ's object manager.</summary>
     public async Task WatchObjectsAsync(
         Action<string, Dictionary<string, Props>> added,
@@ -242,6 +257,18 @@ internal static class BlueZValues
 
     public static string[]? Strings(this Props props, string name) =>
         props.TryGetValue(name, out var v) && v.Unwrap() is { Type: VariantValueType.Array } a ? a.GetArray<string>() : null;
+
+    /// <summary>Device1.ManufacturerData (a{qv}): each company id with its bytes.</summary>
+    public static Dictionary<ushort, byte[]>? ManufacturerData(this Props props, string name)
+    {
+        if (!props.TryGetValue(name, out var v) || v.Unwrap() is not { Type: VariantValueType.Dictionary } dict)
+            return null;
+        var result = new Dictionary<ushort, byte[]>();
+        foreach (var (company, value) in dict.GetDictionary<ushort, VariantValue>())
+            if (value.Unwrap() is { Type: VariantValueType.Array, ItemType: VariantValueType.Byte } bytes)
+                result[company] = bytes.GetArray<byte>();
+        return result;
+    }
 
     public static byte[]? Bytes(this Props props, string name) =>
         props.TryGetValue(name, out var v) && v.Unwrap() is { Type: VariantValueType.Array, ItemType: VariantValueType.Byte } a

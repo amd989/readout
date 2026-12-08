@@ -19,6 +19,11 @@ public enum MeterModel
     /// a DIY Bluetooth bridge, with serial output turned on in the meter's EEPROM.
     /// </summary>
     Dtm0660,
+    /// <summary>
+    /// A Brymen BM78xBT (BM787BT and relatives) over its own Bluetooth, from Brymen's published
+    /// protocol. It sends each reading as a number with its unit, not LCD segments.
+    /// </summary>
+    BrymenBm78x,
 }
 
 /// <summary>Everything the meter's LCD shows for one packet or frame, decoded for display and logging.</summary>
@@ -82,13 +87,17 @@ public sealed record SubDisplay(string Text, bool Negative, string Unit, string?
 
 /// <summary>The analog bar graph under the main digits.</summary>
 /// <param name="On">Whether the bar graph shows at all.</param>
-/// <param name="Segments">Lit segments, 0 to <see cref="TotalSegments"/>.</param>
+/// <param name="Segments">Lit segments, 0 to <see cref="Length"/>.</param>
 /// <param name="Negative">Whether the minus sign at its left is lit.</param>
-/// <param name="Scale">Full scale: 5, 50, 500 or 1000.</param>
+/// <param name="Scale">Full scale: 5, 50, 500 or 1000 on the 121GW, 6 on a Brymen.</param>
 /// <param name="Ticks150">Tick labels 0–150 instead of 0–5.</param>
 public sealed record BarGraph(bool On, int Segments, bool Negative, BarScale Scale, bool Ticks150)
 {
+    /// <summary>The 121GW's bar: 26 chevrons.</summary>
     public const int TotalSegments = 26;
+
+    /// <summary>Segments in the whole bar: <see cref="TotalSegments"/> on the 121GW, 61 on a Brymen.</summary>
+    public int Length { get; init; } = TotalSegments;
 
     /// <summary>For meters without a bar graph.</summary>
     public static readonly BarGraph Off = new(false, 0, false, BarScale.Five, false);
@@ -98,6 +107,7 @@ public sealed record BarGraph(bool On, int Segments, bool Negative, BarScale Sca
         BarScale.Five => 5,
         BarScale.Fifty => 50,
         BarScale.FiveHundred => 500,
+        BarScale.Six => 6,
         _ => 1000,
     };
 }

@@ -1,3 +1,4 @@
+using Readout.Core.Brymen;
 using Readout.Core.Connection;
 using Readout.Core.Display;
 using Readout.Core.Protocol;
@@ -16,9 +17,10 @@ public sealed class BluetoothUnavailableException(BluetoothState state)
 }
 
 /// <summary>
-/// Meters over Bluetooth LE, through Plugin.BLE (Android, iOS, Mac Catalyst, Windows): the 121GW
-/// and Readout bridges (<see cref="BridgeBluetooth"/>). Subscribes to the meter's data
-/// characteristic and passes on what arrives; the session's driver frames it.
+/// Meters over Bluetooth LE, through Plugin.BLE (Android, iOS, Mac Catalyst, Windows): the 121GW,
+/// Readout bridges (<see cref="BridgeBluetooth"/>) and Brymen BM78xBT meters
+/// (<see cref="BrymenBluetooth"/>). Subscribes to the meter's data characteristic and passes on
+/// what arrives; the session's driver frames it.
 /// </summary>
 public sealed class BleMeterConnection : IMeterConnection, IDisposable
 {
@@ -89,7 +91,7 @@ public sealed class BleMeterConnection : IMeterConnection, IDisposable
             {
                 // allowDuplicatesKey: CoreBluetooth otherwise reports a device once per scan.
                 await _adapter.StartScanningForDevicesAsync(
-                    deviceFilter: d => IsMeter(d.Name),
+                    deviceFilter: d => ModelOf(d) is not null,
                     allowDuplicatesKey: true,
                     cancellationToken: ct);
             }
@@ -138,14 +140,21 @@ public sealed class BleMeterConnection : IMeterConnection, IDisposable
         {
             await _adapter.ConnectToDeviceAsync(device, new ConnectParameters(autoConnect: false, forceBleTransport: true), timeout.Token);
             _device = device;
-            if (meter.Model != MeterModel.Eevblog121Gw)
-                await RequestMtuAsync(device, timeout.Token);
+            if (meter.Model == MeterModel.BrymenBm78x)
+                await RequestMtuAsync(device, BrymenBluetooth.Mtu, timeout.Token);
+            else if (meter.Model != MeterModel.Eevblog121Gw)
+                await RequestMtuAsync(device, BridgeBluetooth.PreferredMtu, timeout.Token);
 
             var data = await FindDataCharacteristicAsync(device, timeout.Token)
                 ?? throw new InvalidOperationException("This device has no meter data characteristic.");
 
+            // A Brymen meter sends nothing until it has the connection password.
+            if (meter.Model == MeterModel.BrymenBm78x)
+            {
+                await VerifyBrymenPasswordAsync(data.Service, meter, timeout.Token);
+            }
             // A two-way bridge (the DSO150's) takes bytes for its chip here.
-            if (meter.Model != MeterModel.Eevblog121Gw)
+            else if (meter.Model != MeterModel.Eevblog121Gw)
             {
                 _rx = await data.Service.GetCharacteristicAsync(BridgeBluetooth.RxCharacteristicUuid, timeout.Token);
                 if (_rx is not null)
@@ -173,21 +182,47 @@ public sealed class BleMeterConnection : IMeterConnection, IDisposable
 
     /// <summary>
     /// Asks for a bigger MTU so a bridge's notifications carry 244 bytes instead of 20 (DSO150
-    /// waveforms are about 1.1 KB). Android needs the request; iOS and Windows negotiate the
-    /// largest they can by themselves, and this only reports what they got.
+    /// waveforms are about 1.1 KB), and a Brymen meter's whole update (152 bytes) fits in one.
+    /// Android needs the request; iOS and Windows negotiate the largest they can by themselves,
+    /// and this only reports what they got.
     /// </summary>
-    private async Task RequestMtuAsync(IDevice device, CancellationToken ct)
+    private async Task RequestMtuAsync(IDevice device, int preferred, CancellationToken ct)
     {
         try
         {
-            var mtu = await device.RequestMtuAsync(BridgeBluetooth.PreferredMtu, ct);
-            _logger.LogInformation("mtu {Mtu} (asked for {Preferred})", mtu, BridgeBluetooth.PreferredMtu);
+            var mtu = await device.RequestMtuAsync(preferred, ct);
+            _logger.LogInformation("mtu {Mtu} (asked for {Preferred})", mtu, preferred);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // The link still works at the default 23, only slower.
             _logger.LogWarning(ex, "mtu request failed");
         }
+    }
+
+    /// <summary>Sends the connection password on a Brymen meter's command characteristic (<see cref="BrymenHandshake"/>).</summary>
+    private async Task VerifyBrymenPasswordAsync(IService service, DiscoveredMeter meter, CancellationToken ct)
+    {
+        var command = await service.GetCharacteristicAsync(BrymenBluetooth.CommandCharacteristicUuid, ct)
+            ?? throw new InvalidOperationException("This Brymen meter has no command characteristic.");
+        command.WriteType = CharacteristicWriteType.WithResponse;
+
+        await BrymenHandshake.VerifyPasswordAsync(
+            async (packet, token) =>
+            {
+                var result = await command.WriteAsync(packet, token);
+                if (result != 0)
+                    throw new InvalidOperationException($"The meter refused the command write (error {result}).");
+            },
+            async token =>
+            {
+                var (value, result) = await command.ReadAsync(token);
+                return result == 0 ? value : null;
+            },
+            BrymenCommands.AddressFromId(meter.Id),
+            BrymenBluetooth.DefaultPassword,
+            message => _logger.LogInformation("{Message}", message),
+            ct);
     }
 
     /// <summary>
@@ -222,7 +257,8 @@ public sealed class BleMeterConnection : IMeterConnection, IDisposable
             foreach (var characteristic in characteristics)
             {
                 if (characteristic.Id == MeterBluetooth.DataCharacteristicUuid ||
-                    characteristic.Id == BridgeBluetooth.DataCharacteristicUuid)
+                    characteristic.Id == BridgeBluetooth.DataCharacteristicUuid ||
+                    characteristic.Id == BrymenBluetooth.DataCharacteristicUuid)
                     return (characteristic, null);
                 if (fallback is null && characteristic.CanUpdate && !MeterBluetooth.StandardServices.Contains(service.Id))
                     fallback = characteristic;
@@ -335,15 +371,29 @@ public sealed class BleMeterConnection : IMeterConnection, IDisposable
     private void OnDeviceAdvertised(object? sender, DeviceEventArgs e)
     {
         var device = e.Device;
-        if (!IsMeter(device.Name)) return;
+        if (ModelOf(device) is not { } model) return;
 
         _seen[device.Id] = device;
-        var model = BridgeBluetooth.ModelFromName(device.Name) ?? MeterModel.Eevblog121Gw;
-        MeterDiscovered?.Invoke(this, new DiscoveredMeter(device.Id.ToString(), device.Name, device.Rssi, model));
+        var name = string.IsNullOrEmpty(device.Name) ? "BM78xBT" : device.Name;
+        MeterDiscovered?.Invoke(this, new DiscoveredMeter(device.Id.ToString(), name, device.Rssi, model));
     }
 
-    private static bool IsMeter(string? name) =>
-        MeterBluetooth.IsMeterName(name) || BridgeBluetooth.ModelFromName(name) is not null;
+    /// <summary>
+    /// The kind of meter a device is, from its advertisement; null when it isn't one. A Brymen
+    /// meter is known by its manufacturer data (the user can rename it), or by its default name.
+    /// </summary>
+    private static MeterModel? ModelOf(IDevice device)
+    {
+        if (BridgeBluetooth.ModelFromName(device.Name) is { } bridge)
+            return bridge;
+        if (MeterBluetooth.IsMeterName(device.Name))
+            return MeterModel.Eevblog121Gw;
+        if (BrymenBluetooth.IsBm78xName(device.Name) ||
+            device.AdvertisementRecords?.Any(r => r.Type == AdvertisementRecordType.ManufacturerSpecificData &&
+                                                  r.Data is { } data && BrymenBluetooth.IsBm78xManufacturerRecord(data)) == true)
+            return MeterModel.BrymenBm78x;
+        return null;
+    }
 
     private void OnValueUpdated(object? sender, CharacteristicUpdatedEventArgs e)
     {

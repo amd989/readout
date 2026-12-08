@@ -75,6 +75,8 @@ public enum BarScale : byte
     Fifty = 1,
     FiveHundred = 2,
     OneThousand = 3,
+    /// <summary>Not in the 121GW's packets: the 0–6 scale on Brymen's glass.</summary>
+    Six = 4,
 }
 
 /// <summary>MIN/MAX state, from status byte 2.</summary>

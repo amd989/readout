@@ -46,7 +46,9 @@ public static class MauiProgram
             ? null
             : () => Task.FromResult(sp.GetRequiredService<IBluetoothLE>().State)));
 #endif
-        builder.Services.AddSingleton<SimulatedMeterConnection>();
+        // A factory, not the type: the container would pick the constructor that takes meters and
+        // hand it none.
+        builder.Services.AddSingleton(_ => new SimulatedMeterConnection());
         builder.Services.AddSingleton(_ => new AppSettings(Preferences.Default));
         builder.Services.AddSingleton<IContinuityTone, ContinuityTone>();
         builder.Services.AddSingleton<ContinuityFeedback>();
@@ -54,10 +56,10 @@ public static class MauiProgram
         builder.Services.AddSingleton(sp =>
         {
             var demo = sp.GetRequiredService<SimulatedMeterConnection>();
-            // Simulators and emulators have no Bluetooth: there, Debug builds find the demo
-            // meter when they scan (also anywhere with READOUT_FAKE_BLE=1).
+            // Simulators and emulators have no Bluetooth: there, Debug builds find a pretend meter
+            // of each kind when they scan (also anywhere with READOUT_FAKE_BLE=1).
             IMeterConnection bluetooth = fakeBluetooth
-                ? new SimulatedMeterConnection()
+                ? new SimulatedMeterConnection(SimulatedMeterConnection.AllMeters())
 #if LINUX
                 : sp.GetRequiredService<Readout.Linux.BlueZ.BlueZMeterConnection>();
 #else

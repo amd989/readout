@@ -24,12 +24,20 @@ public sealed record MeterCapabilities(bool RemoteKeys, bool ClockSync, bool Sub
     /// <summary>A DTM0660 through a bridge: it only sends, 6000 counts on four digits, nothing else.</summary>
     public static readonly MeterCapabilities Dtm0660 = new(RemoteKeys: false, ClockSync: false, SubDisplay: false, BarGraph: false, Digits: 4);
 
+    /// <summary>
+    /// A Brymen BM78xBT: it only sends (its protocol has no key commands), and its clock isn't
+    /// set from the app yet. Five digits, the most its decimal point table describes. Its bar
+    /// graph isn't sent, but follows the reading (BrymenDecoder.Bar).
+    /// </summary>
+    public static readonly MeterCapabilities BrymenBm78x = new(RemoteKeys: false, ClockSync: false, SubDisplay: false, BarGraph: true, Digits: 5);
+
     public static MeterCapabilities For(MeterModel model) => model switch
     {
         MeterModel.Eevblog121Gw => Eevblog121Gw,
         MeterModel.Fs9721 => Fs9721,
         MeterModel.Dso150 => Dso150,
         MeterModel.Dtm0660 => Dtm0660,
+        MeterModel.BrymenBm78x => BrymenBm78x,
         _ => throw new ArgumentOutOfRangeException(nameof(model), model, "No capabilities for this meter."),
     };
 }
