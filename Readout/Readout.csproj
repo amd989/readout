@@ -44,6 +44,12 @@
 	     then builds only the .aab. -->
 	<PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' and '$(Configuration)' == 'Release'">
 		<AndroidPackageFormats>aab;apk</AndroidPackageFormats>
+		<!-- Shrink and obfuscate the Java side with R8. Without it the DEX is plain D8 output, and
+		     Google Play flags the app for 1% obfuscation. private-members keeps the names of the
+		     Java types and members that managed code finds by name (the bindings and the app's
+		     own Java peers) and renames the rest; .NET 11 makes it the default. -->
+		<AndroidLinkTool>r8</AndroidLinkTool>
+		<AndroidR8ObfuscationMode>private-members</AndroidR8ObfuscationMode>
 	</PropertyGroup>
 
 	<!-- The Mac App Store needs both architectures. -->

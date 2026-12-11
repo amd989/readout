@@ -13,6 +13,11 @@ public class MainActivity : MauiAppCompatActivity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        // Edge to edge on every Android version, as Android 15 forces for apps targeting SDK 35:
+        // transparent system bars, with MAUI padding the pages for the insets (it already draws
+        // behind the bars, since MauiAppCompatActivity turns DecorFitsSystemWindows off). After
+        // base.OnCreate, so the decor view isn't made before MAUI swaps the splash theme.
+        AndroidX.Activity.EdgeToEdge.Enable(this);
         SetStatusBarIcons(Resources?.Configuration);
     }
 
